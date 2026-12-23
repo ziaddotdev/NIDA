@@ -7,7 +7,7 @@
 // this (it needs a device), so it checks the committed profile is inside the APK instead.
 plugins {
   alias(libs.plugins.android.test)
-  alias(libs.plugins.baselineprofile)
+  alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
