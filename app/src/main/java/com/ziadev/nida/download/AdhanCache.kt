@@ -1,6 +1,7 @@
 package com.ziadev.nida.download
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
@@ -34,6 +35,7 @@ enum class SourceDownloadState {
     CHANGED_UPDATING
 }
 
+@Immutable
 data class AdhanCacheSnapshot(
     val entries: List<CachedAdhanEntry> = emptyList(),
     val activeState: SourceDownloadState = SourceDownloadState.MISSING,
