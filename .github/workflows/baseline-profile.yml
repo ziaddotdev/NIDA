@@ -57,10 +57,24 @@ jobs:
           "$SDKM" --install "platforms;android-37" || echo "platforms;android-37 not offered either"
           "$SDKM" --install "build-tools;37.0.0" || true
 
+      # The release build signs with the real keystore, which only the release workflow holds, so
+      # this check builds the release variant with a throwaway key. The profile is packaged into
+      # the non-debuggable variant: a debuggable APK never carries assets/dexopt/baseline.prof.
+      - name: Throwaway signing key for the release build
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ci-verify.jks" \
+            -storepass civerify -keypass civerify -alias upload \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CI Verify" > /dev/null
+          {
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-verify.jks"
+            echo "STORE_PASSWORD=civerify"
+            echo "KEY_PASSWORD=civerify"
+          } >> "$GITHUB_ENV"
+
       - name: Build the app and both benchmark modules
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug :baselineprofile:assemble :macrobenchmark:assemble \
+          ./gradlew :app:assembleDebug :app:assembleRelease :baselineprofile:assemble :macrobenchmark:assemble \
             --no-daemon --stacktrace
 
       - name: Check the generator task exists
@@ -75,16 +89,18 @@ jobs:
 
       - name: Check the APK carries the baseline profile
         run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
+          APK=app/build/outputs/apk/release/app-release.apk
           ls -l "$APK"
-          echo "=== assets/dexopt in the APK ==="
+          echo "=== assets/dexopt in the release APK ==="
           unzip -l "$APK" | grep -E 'assets/dexopt/' || true
+          echo "=== assets/dexopt in the debug APK (debuggable builds carry none) ==="
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'assets/dexopt/' || true
           if unzip -l "$APK" | grep -q 'assets/dexopt/baseline\.prof'; then
-            echo "baseline.prof is in the APK."
+            echo "baseline.prof is in the release APK."
             exit 0
           fi
           if [ -f app/src/main/baseline-prof.txt ]; then
-            echo "app/src/main/baseline-prof.txt exists but assets/dexopt/baseline.prof is not in the APK."
+            echo "app/src/main/baseline-prof.txt exists but assets/dexopt/baseline.prof is not in the release APK."
             exit 1
           fi
           echo "No profile rules are committed yet, so the APK has no baseline.prof."
