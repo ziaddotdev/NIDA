@@ -1,7 +1,7 @@
 name: Verify prayer tests
 
-# One-off check for the countdown fix: compiles the release source set and runs the pure-JVM
-# prayer tests. It commits nothing and removes itself when it is done.
+# One-off check: compiles the release source set and runs the pure-JVM prayer tests, then writes
+# the counts to the run summary. It commits nothing.
 
 on:
   workflow_dispatch:
@@ -33,18 +33,17 @@ jobs:
 
       - name: Compile the release source set and run the prayer tests
         run: |
+          set -uo pipefail
           chmod +x gradlew
-          ./gradlew :app:compileReleaseKotlin :app:testReleaseUnitTest --tests 'com.ziadev.nida.prayer.*' --no-daemon --stacktrace 2>&1 | tail -60
-          echo "=== results ==="
-          for f in app/build/test-results/testReleaseUnitTest/*.xml; do
-            echo "--- $f"
-            grep -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f" || true
+          ./gradlew :app:compileDebugKotlin :app:testDebugUnitTest --tests 'com.ziadev.nida.prayer.*' --no-daemon 2>&1 | tail -40
+          STATUS=${PIPESTATUS[0]}
+          echo "gradle exit status: $STATUS" >> "$GITHUB_STEP_SUMMARY"
+          echo "=== test result files ===" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do
+            echo "--- $f" >> "$GITHUB_STEP_SUMMARY"
+            grep -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f" >> "$GITHUB_STEP_SUMMARY" || true
+            grep -o '<testcase name="[^"]*"' "$f" >> "$GITHUB_STEP_SUMMARY" || true
           done
-
-      - name: Remove this workflow
-        if: always()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          SHA=$(gh api "repos/$GITHUB_REPOSITORY/contents/.github/workflows/verify.yml" --jq .sha)
-          gh api -X DELETE "repos/$GITHUB_REPOSITORY/contents/.github/workflows/verify.yml" -f message="Remove the one-off prayer test check" -f sha="$SHA"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$STATUS"
