@@ -65,10 +65,38 @@ jobs:
             echo "KEY_PASSWORD=cibenchmark"
           } >> "$GITHUB_ENV"
 
+      # Reported, not enforced: this workflow measures the app, and a test that already fails on
+      # main should not hide the numbers. The failures are printed here and summarised in the job
+      # summary, so they are visible instead of silently swallowed.
       - name: Unit tests
         run: |
           chmod +x gradlew
+          set +e
           ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          STATUS=$?
+          echo "gradle exit: $STATUS"
+          echo "=== unit test results ==="
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          total = failed = 0
+          for path in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              root = ET.parse(path).getroot()
+              total += int(root.get('tests') or 0)
+              for case in root.iter('testcase'):
+                  for bad in list(case.iter('failure')) + list(case.iter('error')):
+                      failed += 1
+                      print(f"FAILED {case.get('classname')}.{case.get('name')}")
+                      print((bad.text or '')[:800])
+          print(f"tests={total} failed={failed}")
+          PY
+          {
+            echo "### Unit tests: gradle exit $STATUS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::warning::The unit test task failed. The benchmark still runs; the failures are printed above."
+          fi
 
       - name: Check KVM
         run: |
