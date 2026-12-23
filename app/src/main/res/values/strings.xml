@@ -1,0 +1,172 @@
+<resources>
+    <string name="app_name">نداء</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">اليوم</string>
+    <string name="nav_times">الشهر</string>
+    <string name="nav_adhan">الأذان</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Prayer names -->
+    <string name="prayer_fajr">الفجر</string>
+    <string name="prayer_sunrise">الشروق</string>
+    <string name="prayer_dhuhr">الظهر</string>
+    <string name="prayer_asr">العصر</string>
+    <string name="prayer_maghrib">المغرب</string>
+    <string name="prayer_isha">العشاء</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_step_label">خطوة %1$d من 3</string>
+    <string name="onboarding_location_title">موقعك فين</string>
+    <string name="onboarding_location_body">بنحسب المواقيت على جهازك من الإحداثيات بس. الموقع بيتقري مرة واحدة ومفيش تتبع في الخلفية.</string>
+    <string name="onboarding_use_gps">استخدم موقع الجهاز</string>
+    <string name="onboarding_choose_city">اختار مدينة</string>
+    <string name="onboarding_location_denied">مش قادرين نقرا الموقع. اختار مدينتك من القايمة.</string>
+    <string name="onboarding_location_unavailable">الموقع مش متاح دلوقتي. اختار مدينة يدوياً.</string>
+    <string name="onboarding_method_title">طريقة الحساب</string>
+    <string name="onboarding_method_body">الافتراضي لمصر هو الهيئة المصرية العامة للمساحة بزوايا 19.5° و17.5°.</string>
+    <string name="onboarding_perm_title">الأذونات</string>
+    <string name="onboarding_perm_notifications_body">محتاجين إذن التنبيهات عشان ننبهك قبل الأذان. من غير الإذن التطبيق مش هيقدر يعمل حاجة.</string>
+    <string name="onboarding_perm_exact_body">إذن المنبّه الدقيق بيخلّي الأذان يضرب في الدقيقة الصح حتى لو الموبايل نايم.</string>
+    <string name="onboarding_perm_battery_body">خلي أندرويد ميقفلش التطبيق في الخلفية.</string>
+    <string name="onboarding_perm_allow">اسمح</string>
+    <string name="onboarding_perm_allowed">مسموح</string>
+    <string name="onboarding_perm_open_settings">افتح الإعدادات</string>
+    <string name="onboarding_next">التالي</string>
+    <string name="onboarding_back">رجوع</string>
+    <string name="onboarding_finish">ابدأ</string>
+
+    <!-- Home -->
+    <string name="home_next_after">%1$s بعد %2$s</string>
+    <string name="home_next_now">دخل وقت %1$s</string>
+    <string name="home_adhan_on">الأذان شغال</string>
+    <string name="home_adhan_off">الأذان مقفول</string>
+    <string name="home_action_city">المدينة</string>
+    <string name="home_action_settings">الإعدادات</string>
+    <string name="home_missed_prayer">فاتك أذان %1$s.</string>
+    <string name="home_no_alerts">مفيش تنبيهات شغالة دلوقتي.</string>
+    <string name="home_tz_mismatch">توقيت الجهاز (%1$s) غير توقيت المدينة (%2$s).</string>
+    <string name="home_use_device_tz">استخدم توقيت الجهاز</string>
+    <string name="home_use_city_tz">استخدم توقيت المدينة</string>
+    <string name="home_exact_alarm_warning">إذن المنبّه الدقيق مقفول. الميعاد ممكن يتأخر دقايق.</string>
+    <string name="home_notif_warning">إذن التنبيهات مقفول. مش هيوصلك تنبيه قبل الصلاة.</string>
+    <string name="home_stale_warning">المواقيت محتاجة تحديث. اسحب أو افتح الإعدادات.</string>
+    <string name="home_error_location">مش عارفين موقعك. اختار مدينتك من الإعدادات.</string>
+    <string name="home_remaining_label">متبقي</string>
+    <string name="home_elapsed_label">مضى %1$d%% من الوقت</string>
+    <string name="home_ring_cd">الصلاة القادمة %1$s الساعة %2$s، متبقي %3$s</string>
+    <string name="home_today_times">مواقيت اليوم</string>
+    <string name="home_playing_adhan">شغّال أذان %1$s</string>
+    <string name="home_stop_adhan">إيقاف</string>
+
+    <!-- Month / Times -->
+    <string name="times_title">مواقيت الشهر</string>
+    <string name="times_today">النهاردة</string>
+    <string name="times_col_day">اليوم</string>
+    <string name="times_prev_month">الشهر اللي فات</string>
+    <string name="times_next_month">الشهر الجاي</string>
+    <string name="times_elevation_note">تصحيح الارتفاع مفعّل (%1$d متر)</string>
+    <string name="times_close">قفل</string>
+
+    <!-- Adhan screen -->
+    <string name="adhan_title">صوت الأذان</string>
+    <string name="adhan_source_section">المصدر</string>
+    <string name="adhan_status_ready">متاح</string>
+    <string name="adhan_status_downloading">بيتنزّل</string>
+    <string name="adhan_status_missing">مش متحمّل</string>
+    <string name="adhan_status_broken">المصدر مش شغال، بنستخدم النسخة المحفوظة</string>
+    <string name="adhan_status_changed">الملف اتغيّر عند المصدر، بنحدّث النسخة</string>
+    <string name="adhan_download_now">نزّل الآن</string>
+    <string name="adhan_test_play">جرّب الأذان</string>
+    <string name="adhan_stop_play">إيقاف التجربة</string>
+    <string name="adhan_test_notification">جرّب إشعار الأذان</string>
+    <string name="adhan_change_source">غيّر المصدر</string>
+    <string name="adhan_custom_url_label">رابط مباشر لملف صوت</string>
+    <string name="adhan_custom_url_save">احفظ الرابط</string>
+    <string name="adhan_custom_url_tag">مصدرك</string>
+    <string name="adhan_pick_file">اختار ملف من الجهاز</string>
+    <string name="adhan_local_file_tag">ملفك</string>
+    <string name="adhan_cache_note">المساحة المحفوظة: %1$s من 25 ميجا. التطبيق بينزّل الملف مرة واحدة وبيشغّله من غير إنترنت.</string>
+    <string name="adhan_fallback_note">لو النت قاطع أو الملف مش متحمّل، التطبيق بيشغّل آخر ملف محفوظ أو نغمة تنبيه قصيرة، والتوقيت عمره ما بيقف.</string>
+    <string name="adhan_per_prayer_section">الصلوات المفعّلة</string>
+    <string name="adhan_play_silent_title">شغّل الأذان حتى لو الموبايل صامت</string>
+    <string name="adhan_play_silent_sub">الأذان بيطلع على صوت المنبّه. بعض الموبايلات بتكتم المنبّه في وضع عدم الإزعاج، والتطبيق مش بيقدر يتخطاه من غير إذن خاص.</string>
+    <string name="adhan_lead_time_section">التنبيه قبل الصلاة</string>
+    <string name="adhan_safety_margin_title">تقديم الأذان</string>
+    <string name="adhan_safety_margin_sub">هامش أمان بالدقائق قبل الميعاد المحسوب (من 0 لـ 5).</string>
+    <string name="adhan_clear_cache">احذف الملف المحفوظ</string>
+    <string name="adhan_quick_switch_label">تبديل سريع</string>
+    <string name="adhan_quick_refaat">محمد رفعت (القاهرة)</string>
+    <string name="adhan_quick_haram">توفيق خوج (الحرم المكي)</string>
+    <string name="adhan_search_source">دوّر على مؤذن أو مسجد</string>
+
+    <!-- Settings -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_section_calc">الحساب والموقع</string>
+    <string name="settings_location">المدينة والموقع</string>
+    <string name="settings_elevation">الارتفاع عن سطح البحر</string>
+    <string name="settings_method">طريقة الحساب</string>
+    <string name="settings_madhab">العصر</string>
+    <string name="settings_madhab_shafi">الجمهور</string>
+    <string name="settings_madhab_hanafi">الحنفي</string>
+    <string name="settings_adjust">ضبط يدوي</string>
+    <string name="settings_adjust_note">لو أذان جامعك بيختلف عن التطبيق، ظبطه من هنا بدل ما تغيّر طريقة الحساب.</string>
+    <string name="settings_high_lat_title">قاعدة خطوط العرض العليا</string>
+    <string name="settings_high_lat_note">في البلاد اللي فيها الفجر والعشاء مش بيبانوا في الصيف، القاعدة دي بتحدد بديل.</string>
+    <string name="settings_advanced">متقدم</string>
+    <string name="settings_numerals">الأرقام</string>
+    <string name="settings_numerals_latin">05:15 (إنجليزية)</string>
+    <string name="settings_numerals_arabic">٠٥:١٥ (عربية)</string>
+    <string name="settings_section_bg">الخلفية والأذونات</string>
+    <string name="settings_exact_alarm">المنبّه الدقيق</string>
+    <string name="settings_notifications">التنبيهات</string>
+    <string name="settings_battery">استثناء البطارية</string>
+    <string name="settings_oem_help">مساعدة الخلفية للموبايل</string>
+    <string name="settings_section_about">عن التطبيق</string>
+    <string name="settings_privacy_title">الخصوصية</string>
+    <string name="settings_privacy_body">مفيش أي بيانات بتخرج من تليفونك. مفيش حساب، ولا تحليلات، ولا سيرفر، ولا إعلانات. الاتصال بالإنترنت بيتستخدم لحاجة واحدة بس: تنزيل ملف الأذان اللي إنت اخترته.</string>
+    <string name="settings_limits_title">حدود أندرويد</string>
+    <string name="settings_limits_body">• لو إذن المنبّه الدقيق اتقفل، التطبيق مش يقدر يضمن الدقيقة.\n• لو عملت إيقاف إجباري للتطبيق، مفيش أذان هيشتغل لحد ما تفتحه تاني.\n• لو الموبايل مطفي وقت الصلاة، مفيش أذان متأخر بعد التشغيل.\n• بعض أنظمة الموبايلات بتقفل خدمات الخلفية رغم كل الإعدادات.</string>
+    <string name="settings_licences_title">التراخيص والمصادر</string>
+    <string name="settings_licences_body">حساب المواقيت: مكتبة adhan2 (رخصة MIT، معادلات Jean Meeus).\n\nخط Cairo (كايرو):\n© 2009 The Cairo Project Authors (github.com/Gue3bara/Cairo).\nمرخّص بموجب رخصة SIL Open Font License 1.1.\n\nصوت الأذان: غير مدمج في التطبيق؛ بيتحمّل على جهازك من archive.org/download/adhan_four_prayers أو AlAdhan CDN أو IslamCan (لا يوجد ترخيص منشور في بيانات الأرشيف؛ للاستخدام الشخصي فقط).</string>
+    <string name="settings_about_version">نداء — إصدار %1$s</string>
+    <string name="settings_state_on">شغال</string>
+    <string name="settings_state_off">مقفول</string>
+    <string name="settings_state_missing">محتاج إذن</string>
+    <string name="settings_search_city">دوّر على مدينة</string>
+    <string name="settings_custom_coords">إحداثيات مخصصة</string>
+    <string name="settings_lat_label">خط العرض</string>
+    <string name="settings_lon_label">خط الطول</string>
+    <string name="settings_elev_label">الارتفاع (متر)</string>
+    <string name="settings_save">احفظ</string>
+    <string name="settings_cancel">إلغاء</string>
+    <string name="settings_reset">تصفير</string>
+    <string name="settings_minutes_unit">د</string>
+    <string name="settings_off">مقفول</string>
+    <string name="settings_custom_angles">زوايا مخصصة</string>
+    <string name="settings_fajr_angle">زاوية الفجر</string>
+    <string name="settings_isha_angle">زاوية العشاء</string>
+
+    <!-- Notifications -->
+    <string name="notif_channel_pre_adhan">التنبيه قبل الصلاة</string>
+    <string name="notif_channel_adhan">تشغيل الأذان</string>
+    <string name="notif_channel_quiet">إشعارات هادئة</string>
+    <string name="notif_pre_adhan_title">اقترب وقت %1$s</string>
+    <string name="notif_pre_adhan_body">باقي %1$d دقيقة — الساعة %2$s</string>
+    <string name="notif_adhan_title">حان وقت %1$s</string>
+    <string name="notif_adhan_body">الساعة %1$s — اضغط لإيقاف الأذان</string>
+    <string name="notif_adhan_stop">إيقاف الأذان</string>
+    <string name="notif_missed_title">فاتك أذان %1$s</string>
+    <string name="notif_missed_body">كان الميعاد الساعة %1$s</string>
+    <string name="notif_audio_fallback">مش قادرين نشغّل ملف الأذان. الوقت دخل الساعة %1$s.</string>
+    <string name="notif_exact_missing">إذن المنبّه الدقيق مقفول. افتح التطبيق عشان تعيد الضبط.</string>
+
+    <!-- Common -->
+    <string name="state_loading">بيحمّل…</string>
+    <string name="state_empty">مفيش بيانات دلوقتي.</string>
+    <string name="state_offline">مفيش اتصال بالإنترنت. المواقيت شغالة عادي.</string>
+    <string name="state_error">حصلت مشكلة. جرّب تاني.</string>
+    <string name="open_dontkillmyapp">افتح دليل dontkillmyapp</string>
+    <string name="minute_short">دقيقة</string>
+    <string name="hour_short">ساعة</string>
+</resources>

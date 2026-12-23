@@ -1,0 +1,6 @@
+{
+  "name": "نداء",
+  "description": "مواقيت الصلاة والأذان بدقة عالية ومن غير إنترنت، بحساب الهيئة المصرية العامة للمساحة وتشغيل موثوق في الخلفية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

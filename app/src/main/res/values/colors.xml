@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="nida_paper_light">#F7F4EE</color>
+    <color name="nida_paper_dark">#0E0C0A</color>
+    <color name="nida_ink_light">#14110E</color>
+    <color name="nida_ink_dark">#F2EEE6</color>
+    <color name="nida_accent_light">#1F5C4B</color>
+    <color name="nida_accent_dark">#6FB39B</color>
+</resources>
