@@ -1,0 +1,83 @@
+name: Baseline profile
+
+# Verification only: it builds the app and the two benchmark modules, and it checks the APK for
+# assets/dexopt/baseline.prof once a generated profile is in the tree. It publishes nothing.
+#
+# Generating the profile needs a device or emulator and is not done here:
+#   ./gradlew :app:generateReleaseBaselineProfile
+# That writes app/src/release/generated/baselineProfiles/baseline-prof.txt, which is copied to
+# app/src/main/baseline-prof.txt and committed. From then on this workflow fails if the compiled
+# profile stops reaching the APK.
+
+on:
+  push:
+    paths:
+      - 'app/**'
+      - 'baselineprofile/**'
+      - 'macrobenchmark/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/baseline-profile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # The runner image already carries the Android SDK, so this uses it as it is. The
+      # setup-android action is deliberately not used: it runs `sdkmanager tools`, a package that
+      # no longer exists, and fails the job on a current runner image.
+      - name: Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-37.1" || echo "platforms;android-37.1 not offered by this SDK repository"
+          "$SDKM" --install "platforms;android-37" || echo "platforms;android-37 not offered either"
+          "$SDKM" --install "build-tools;37.0.0" || true
+
+      - name: Build the app and both benchmark modules
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug :baselineprofile:assemble :macrobenchmark:assemble \
+            --no-daemon --stacktrace
+
+      - name: Check the generator task exists
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:tasks --all --no-daemon > tasks.txt
+          if ! grep -q 'generateReleaseBaselineProfile' tasks.txt; then
+            echo "The baseline profile plugin is not wired to :app: no generateReleaseBaselineProfile task."
+            exit 1
+          fi
+          echo "generateReleaseBaselineProfile is available on :app."
+
+      - name: Check the APK carries the baseline profile
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          ls -l "$APK"
+          echo "=== assets/dexopt in the APK ==="
+          unzip -l "$APK" | grep -E 'assets/dexopt/' || true
+          if unzip -l "$APK" | grep -q 'assets/dexopt/baseline\.prof'; then
+            echo "baseline.prof is in the APK."
+            exit 0
+          fi
+          if [ -f app/src/main/baseline-prof.txt ]; then
+            echo "app/src/main/baseline-prof.txt exists but assets/dexopt/baseline.prof is not in the APK."
+            exit 1
+          fi
+          echo "No profile rules are committed yet, so the APK has no baseline.prof."
+          echo "Run ./gradlew :app:generateReleaseBaselineProfile on a device and commit the result."
