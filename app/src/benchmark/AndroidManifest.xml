@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
   <application>
     <!-- Macrobenchmark can only measure an app the shell is allowed to profile. -->
-    <profileable android:shell="true" />
+    <profileable
+        android:shell="true"
+        tools:targetApi="29" />
   </application>
 </manifest>
