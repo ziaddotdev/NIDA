@@ -62,6 +62,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.toPath
@@ -90,6 +91,24 @@ import kotlin.math.roundToInt
 
 /** Static 12-sided cookie hero container size holding the countdown inside. */
 private val COOKIE_HERO_SIZE = 248.dp
+
+/** The smallest the hero may get before the column is allowed to scroll instead. */
+private val COOKIE_HERO_MIN_SIZE = 150.dp
+
+/** One row of the day's timetable. All six have to fit beside the hero. */
+private val PRAYER_ROW_MIN_HEIGHT = 44.dp
+
+/**
+ * Everything in the home column that is not the hero: the top spacer, the header, the section
+ * rule and the spacers around the hero, the timetable heading with its two rules, the six rows,
+ * the closing spacer and the pinned actions bar under the scroll area.
+ *
+ * The hero takes whatever height is left over, up to [COOKIE_HERO_SIZE], so a phone that is not
+ * tall enough for the whole design still shows the entire day instead of hiding المغرب and
+ * العشاء behind the actions bar.
+ */
+private val HOME_CHROME_HEIGHT = 8.dp + 48.dp + 12.dp + 20.dp + 8.dp + 12.dp + 34.dp +
+    PRAYER_ROW_MIN_HEIGHT * 6 + 12.dp + 57.dp
 
 private val DATE_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag("ar-EG-u-nu-latn"))
@@ -152,6 +171,13 @@ fun HomeScreen(
     ) {
         val isTwoPane = maxWidth >= 680.dp
 
+        // The hero is the only elastic thing on this screen; see HOME_CHROME_HEIGHT.
+        val heroSize = if (isTwoPane) {
+            COOKIE_HERO_SIZE
+        } else {
+            (maxHeight - HOME_CHROME_HEIGHT).coerceIn(COOKIE_HERO_MIN_SIZE, COOKIE_HERO_SIZE)
+        }
+
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
@@ -164,7 +190,7 @@ fun HomeScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
             ) {
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(8.dp))
                 HomeHeader(
                     city = cityName,
                     dateLabel = dateLabel,
@@ -225,7 +251,8 @@ fun HomeScreen(
                                         Spacer(Modifier.height(12.dp))
                                         NextPrayerCountdown(
                                             next = next,
-                                            leadStart = leadStart
+                                            leadStart = leadStart,
+                                            heroSize = COOKIE_HERO_SIZE
                                         )
                                     }
                                     Column(modifier = Modifier.weight(1.1f)) {
@@ -233,22 +260,23 @@ fun HomeScreen(
                                     }
                                 }
                             } else {
-                                Spacer(Modifier.height(20.dp))
+                                Spacer(Modifier.height(12.dp))
                                 NextPrayerLine()
 
-                                Spacer(Modifier.height(12.dp))
+                                Spacer(Modifier.height(8.dp))
                                 NextPrayerCountdown(
                                     next = next,
                                     leadStart = leadStart,
+                                    heroSize = heroSize,
                                     modifier = Modifier.align(Alignment.CenterHorizontally)
                                 )
 
-                                Spacer(Modifier.height(20.dp))
+                                Spacer(Modifier.height(12.dp))
                                 TodayTimetable(rows = rows)
                             }
                         }
 
-                        Spacer(Modifier.height(24.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
                 }
             }
@@ -438,6 +466,7 @@ private fun buildCookieContour(width: Float, height: Float, insetPx: Float): Coo
 private fun NextPrayerCountdown(
     next: NextPrayerStatus,
     leadStart: Float,
+    heroSize: Dp,
     modifier: Modifier = Modifier
 ) {
     val countdown = PrayerClock.countdownRoundedUp(next.secondsRemaining)
@@ -471,7 +500,7 @@ private fun NextPrayerCountdown(
     BoxWithConstraints(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(COOKIE_HERO_SIZE)
+            .size(heroSize)
             .semantics(mergeDescendants = true) { contentDescription = announcement }
             .testTag("next_prayer_hero")
     ) {
@@ -540,7 +569,7 @@ private fun NextPrayerCountdown(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = countdownText,
-                style = countdownStyle(),
+                style = countdownStyle(heroSize),
                 color = countdownColor
             )
             Text(
@@ -562,9 +591,11 @@ private fun NextPrayerCountdown(
  * 46 sp Cairo Bold tabular numerals capped at 1.22x fontScale to fit cleanly inside the static cookie.
  */
 @Composable
-private fun countdownStyle(): TextStyle {
+private fun countdownStyle(heroSize: Dp): TextStyle {
     val density = LocalDensity.current
-    val size = with(density) { (46f * density.fontScale.coerceAtMost(1.22f)).dp.toSp() }
+    // 46 sp inside the full-size hero, scaled down with it so the number always fits the shape.
+    val base = 46f * (heroSize.value / COOKIE_HERO_SIZE.value)
+    val size = with(density) { (base * density.fontScale.coerceAtMost(1.22f)).dp.toSp() }
     return MaterialTheme.typography.displayLarge.copy(fontSize = size, lineHeight = size)
 }
 
@@ -596,7 +627,7 @@ private fun PrayerRow(row: PrayerTimeRow) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = PRAYER_ROW_MIN_HEIGHT)
             .semantics(mergeDescendants = true) {},
         verticalAlignment = Alignment.CenterVertically
     ) {
