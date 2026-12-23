@@ -26,4 +26,3 @@ rootProject.name = "Nida"
 
 include(":app")
 include(":baselineprofile")
-include(":macrobenchmark")
