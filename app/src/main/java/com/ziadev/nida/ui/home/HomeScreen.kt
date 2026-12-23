@@ -475,8 +475,7 @@ private fun NextPrayerCountdown(
     val countdown = PrayerClock.countdownRoundedUp(next.secondsRemaining)
     val percentDone = (next.fractionElapsed * 100f).roundToInt().coerceIn(0, 100)
     val fractionRemaining = (1f - next.fractionElapsed).coerceIn(0f, 1f)
-    // The percent line is gone from the cookie by the client's call, but the spoken description
-    // still carries it for a screen reader.
+    val percentText = "عدّى " + NidaDigits.of(percentDone) + "٪"
     val announcement = NidaDigits.of(
         String.format(
             Locale.ROOT,
@@ -497,6 +496,7 @@ private fun NextPrayerCountdown(
     } else {
         MaterialTheme.colorScheme.onPrimaryContainer
     }
+    val mutedTextColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
     val segmentPath = remember { AndroidPath() }
 
     BoxWithConstraints(
@@ -594,6 +594,17 @@ private fun NextPrayerCountdown(
                     )
                 }
             }
+            Text(
+                text = "باقي · ساعة : دقيقة",
+                style = MaterialTheme.typography.labelSmall,
+                color = mutedTextColor
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = percentText,
+                style = MaterialTheme.typography.labelSmall,
+                color = mutedTextColor
+            )
         }
     }
 }
@@ -605,7 +616,7 @@ private fun NextPrayerCountdown(
 @Composable
 private fun countdownStyle(heroSize: Dp): TextStyle {
     val density = LocalDensity.current
-    val base = heroSize.value * 0.36f
+    val base = heroSize.value * 0.30f
     val size = with(density) { (base * density.fontScale.coerceAtMost(1.22f)).dp.toSp() }
     return MaterialTheme.typography.displayLarge.copy(fontSize = size, lineHeight = size)
 }
