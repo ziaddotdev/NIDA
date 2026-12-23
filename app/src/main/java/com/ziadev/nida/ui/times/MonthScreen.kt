@@ -73,6 +73,15 @@ fun MonthScreen(
     var selectedDay by remember { mutableStateOf<PrayerDay?>(null) }
     val listState = rememberLazyListState()
 
+    // Read outside the item lambda: a value captured there that changes identity on every emission
+    // (the whole state object did) stops every row from skipping, which is what made a minute tick
+    // reformat the whole visible month.
+    val todayGlyph = state.nextPrayer?.glyphState ?: com.ziadev.nida.prayer.DayGlyphState.BETWEEN_PRAYERS
+    val city = remember(state.settings.location, state.settings.useDeviceTimeZone) {
+        state.settings.effectiveLocation()
+    }
+    val rowHairline = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+
     val monthLabel = remember(state.monthYear) {
         val fmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.forLanguageTag("ar-EG-u-nu-latn"))
         ArabicFormat.toArabicDigits(fmt.format(state.monthYear.atDay(1)))
@@ -109,7 +118,7 @@ fun MonthScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = state.settings.effectiveLocation().nameAr,
+                    text = city.nameAr,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -156,11 +165,11 @@ fun MonthScreen(
                 }
             }
 
-            if (state.settings.elevationCorrectionEnabled && state.settings.effectiveLocation().elevationMeters > 0) {
+            if (state.settings.elevationCorrectionEnabled && city.elevationMeters > 0) {
                 Text(
                     text = stringResource(
                         R.string.times_elevation_note,
-                        state.settings.effectiveLocation().elevationMeters
+                        city.elevationMeters
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -190,7 +199,7 @@ fun MonthScreen(
                 state = listState,
                 modifier = Modifier.weight(1f)
             ) {
-                items(state.monthDays, key = { it.date.toString() }) { day ->
+                items(state.monthDays, key = { it.date }) { day ->
                     val isToday = day.date == today
                     Row(
                         modifier = Modifier
@@ -212,8 +221,7 @@ fun MonthScreen(
                         ) {
                             if (isToday) {
                                 com.ziadev.nida.ui.home.StateGlyph(
-                                    state = state.nextPrayer?.glyphState
-                                        ?: com.ziadev.nida.prayer.DayGlyphState.BETWEEN_PRAYERS,
+                                    state = todayGlyph,
                                     size = 12.dp
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
@@ -233,7 +241,7 @@ fun MonthScreen(
                         TableTimeCell(day, Prayer.MAGHRIB, isToday, useArabicDigits, Modifier.weight(1f))
                         TableTimeCell(day, Prayer.ISHA, isToday, useArabicDigits, Modifier.weight(1f))
                     }
-                    Hairline(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f))
+                    Hairline(color = rowHairline)
                 }
             }
         }
