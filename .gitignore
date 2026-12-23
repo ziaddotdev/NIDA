@@ -1,19 +1,42 @@
-*.iml
-.gradle
-.kotlin
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-/build
-/captures
-.externalNativeBuild
-.cxx
-local.properties
-.env
-debug.keystore
+# Build output
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+build/
+captures/
+.externalNativeBuild/
+.cxx/
 .android-preview/
+
+# Gradle
+.gradle/
+.kotlin/
+local.properties
+
+# IDE and editor
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Signing material: never committed
+*.jks
+*.keystore
+debug.keystore
+my-upload-key.jks
+release.keystore
+keystore.properties
+
+# Secrets
+.env
+.env.*
+!.env.example
+# google-services.json is not needed today (the google-services plugin runs in WARN passthrough).
+# Uncomment the line below if Firebase is added later and the file must stay private.
+# google-services.json
+
+# OS
+*.log
