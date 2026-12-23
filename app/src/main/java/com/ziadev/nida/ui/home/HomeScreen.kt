@@ -1,12 +1,7 @@
 package com.ziadev.nida.ui.home
 
-import android.graphics.Matrix
-import android.graphics.Path as AndroidPath
-import android.graphics.PathMeasure
-import android.graphics.RectF
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,17 +25,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,11 +40,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -63,12 +55,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.graphics.shapes.toPath
 import com.ziadev.nida.R
 import com.ziadev.nida.data.CityTable
 import com.ziadev.nida.location.TimeZoneResolver
@@ -85,18 +78,47 @@ import com.ziadev.nida.ui.components.NoticeTone
 import com.ziadev.nida.ui.components.StateBlock
 import com.ziadev.nida.ui.theme.NidaMotion
 import com.ziadev.nida.ui.theme.NidaTheme
-import kotlinx.coroutines.delay
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
-/** Static 12-sided cookie hero container size holding the countdown inside. */
-private val COOKIE_HERO_SIZE = 248.dp
+/** The tallest the next-prayer hero gets, and the shortest before the column scrolls instead. */
+private val HERO_SIZE = 248.dp
+private val HERO_MIN_SIZE = 150.dp
 
-/** The smallest the hero may get before the column is allowed to scroll instead. */
-private val COOKIE_HERO_MIN_SIZE = 150.dp
+/**
+ * The hero's design container. Every hero metric below is stated at this size, and the whole
+ * block scales down with the container on a phone that is too short for the full design.
+ */
+private val HERO_DESIGN_SIZE = 200.dp
+
+/** Prayer name, remaining time and unit label sizes at [HERO_DESIGN_SIZE]. */
+private val HERO_NAME_SIZE = 38.dp
+private val HERO_DIGIT_SIZE = 108.dp
+private val HERO_UNIT_SIZE = 14.dp
+
+/**
+ * Baseline to baseline distances read off the approved mock: the name's baseline to the digits',
+ * and the digits' to the unit labels'. The runs are placed by baseline rather than by line box,
+ * because a line box carries leading that moves the ink and would break those two gaps.
+ */
+private val HERO_NAME_TO_DIGITS = 94.dp
+private val HERO_DIGITS_TO_UNIT = 21.dp
+
+/** The name's baseline, measured from the top of the hero's ink block at [HERO_DESIGN_SIZE]. */
+private val HERO_NAME_BASELINE = 27.dp
+
+/** Ink height of the whole hero block at [HERO_DESIGN_SIZE]. */
+private val HERO_BLOCK_HEIGHT = 145.dp
+
+/** The separator between the hours and minutes blocks. */
+private const val COLON = ":"
+
+/** The unit labels stay quieter than the number: ink at 56% over the page background. */
+private const val HERO_UNIT_ALPHA = 0.56f
 
 /** One row of the day's timetable. All six have to fit beside the hero. */
 private val PRAYER_ROW_MIN_HEIGHT = 44.dp
@@ -106,7 +128,7 @@ private val PRAYER_ROW_MIN_HEIGHT = 44.dp
  * rule and the spacers around the hero, the timetable heading with its two rules, the six rows,
  * the closing spacer and the pinned actions bar under the scroll area.
  *
- * The hero takes whatever height is left over, up to [COOKIE_HERO_SIZE], so a phone that is not
+ * The hero takes whatever height is left over, up to [HERO_SIZE], so a phone that is not
  * tall enough for the whole design still shows the entire day instead of hiding المغرب and
  * العشاء behind the actions bar.
  */
@@ -127,10 +149,9 @@ private data class PrayerTimeRow(
 /**
  * Home screen per NIDA-Fix-03:
  *  - Clean dot-free wordmark header + city & Arabic-Indic date.
- *  - StateGlyph (24 dp) anchored on hairline rule at start of "الصلاة الجاية".
- *  - Determinate Material 3 Expressive LoadingIndicator walking 6 polygons (no infinite spin).
- *  - Text sits UNDER the filled shape (never ink on ink): prayer name, countdown (capped 1.3x),
- *    "ساعة : دقيقة", and percentage line ("عدّى ٦٢٪").
+ *  - Section rule for "الصلاة الجاية", then the flat hero: prayer name, the remaining time as the
+ *    loudest thing on the screen, and a small unit label under each half of the number. No shape,
+ *    no perimeter, no marker dot (client direction for 1.0.2).
  *  - Hairline leader rows in Arabic-Indic digits via PrayerClock / NidaDigits.
  *  - Pinned bottom actions bar outside scroll.
  */
@@ -176,9 +197,9 @@ fun HomeScreen(
 
         // The hero is the only elastic thing on this screen; see HOME_CHROME_HEIGHT.
         val heroSize = if (isTwoPane) {
-            COOKIE_HERO_SIZE
+            HERO_SIZE
         } else {
-            (maxHeight - HOME_CHROME_HEIGHT).coerceIn(COOKIE_HERO_MIN_SIZE, COOKIE_HERO_SIZE)
+            (maxHeight - HOME_CHROME_HEIGHT).coerceIn(HERO_MIN_SIZE, HERO_SIZE)
         }
 
         Column(
@@ -255,7 +276,7 @@ fun HomeScreen(
                                         NextPrayerCountdown(
                                             next = next,
                                             leadStart = leadStart,
-                                            heroSize = COOKIE_HERO_SIZE
+                                            heroSize = HERO_SIZE
                                         )
                                     }
                                     Column(modifier = Modifier.weight(1.1f)) {
@@ -357,113 +378,14 @@ private fun NextPrayerLine() {
 }
 
 /**
- * Precomputed geometry of the static 12-sided cookie contour scaled to a specific pixel size,
- * so the thin countdown line hugs every crest and valley with zero offset and starts at 12 o'clock.
- */
-private class CookieContour(
-    val fullPath: AndroidPath,
-    val totalLength: Float,
-    val topDistance: Float,
-    val isClockwise: Boolean
-) {
-    private val measure = PathMeasure(fullPath, true)
-    private val scratchPos = FloatArray(2)
-
-    fun extractRemaining(fractionRemaining: Float, out: AndroidPath): Offset {
-        out.reset()
-        val f = fractionRemaining.coerceIn(0f, 1f)
-        if (totalLength <= 0f) return Offset.Zero
-
-        val remLen = totalLength * f
-        val startDist: Float
-        val tipDist: Float
-        if (isClockwise) {
-            // Elapsed portion sweeps clockwise from 12 o'clock; remaining runs clockwise back to 12 o'clock.
-            val elapsedLen = totalLength - remLen
-            startDist = wrap(topDistance + elapsedLen)
-            tipDist = startDist
-        } else {
-            // Winding is counter-clockwise: remaining spans CCW from 12 o'clock, leaving elapsed CW from 12 o'clock.
-            startDist = topDistance
-            tipDist = wrap(topDistance + remLen)
-        }
-
-        if (f >= 0.999f) {
-            out.addPath(fullPath)
-        } else if (f > 0.001f) {
-            val end = startDist + remLen
-            if (end <= totalLength) {
-                measure.getSegment(startDist, end, out, true)
-            } else {
-                measure.getSegment(startDist, totalLength, out, true)
-                measure.getSegment(0f, end - totalLength, out, false)
-            }
-        }
-
-        measure.getPosTan(tipDist, scratchPos, null)
-        return Offset(scratchPos[0], scratchPos[1])
-    }
-
-    private fun wrap(d: Float): Float = ((d % totalLength) + totalLength) % totalLength
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-private fun buildCookieContour(width: Float, height: Float, insetPx: Float): CookieContour {
-    val raw = MaterialShapes.Cookie12Sided.toPath()
-    val bounds = RectF()
-    raw.computeBounds(bounds, true)
-
-    val availW = (width - insetPx * 2f).coerceAtLeast(1f)
-    val availH = (height - insetPx * 2f).coerceAtLeast(1f)
-    val bw = bounds.width().coerceAtLeast(0.001f)
-    val bh = bounds.height().coerceAtLeast(0.001f)
-    val scale = minOf(availW / bw, availH / bh)
-
-    val matrix = Matrix().apply {
-        postTranslate(-bounds.centerX(), -bounds.centerY())
-        postScale(scale, scale)
-        postTranslate(width / 2f, height / 2f)
-    }
-    raw.transform(matrix)
-
-    val measure = PathMeasure(raw, true)
-    val total = measure.length
-    val pos = FloatArray(2)
-    val centerX = width / 2f
-    val samples = 720
-    var bestDist = 0f
-    var bestY = Float.MAX_VALUE
-    var bestDx = Float.MAX_VALUE
-
-    for (i in 0 until samples) {
-        val d = (i.toFloat() / samples) * total
-        measure.getPosTan(d, pos, null)
-        val dx = kotlin.math.abs(pos[0] - centerX)
-        if (pos[1] < bestY - 0.25f || (kotlin.math.abs(pos[1] - bestY) <= 0.25f && dx < bestDx)) {
-            bestY = pos[1]
-            bestDx = dx
-            bestDist = d
-        }
-    }
-
-    val topPos = FloatArray(2)
-    val nextPos = FloatArray(2)
-    measure.getPosTan(bestDist, topPos, null)
-    measure.getPosTan(((bestDist + (total / samples)) % total), nextPos, null)
-    val clockwise = nextPos[0] >= topPos[0]
-
-    return CookieContour(
-        fullPath = raw,
-        totalLength = total,
-        topDistance = bestDist,
-        isClockwise = clockwise
-    )
-}
-
-/**
- * Static 12-sided cookie shape holding the remaining-time countdown inside it,
- * with a thin exact progress line tracing the scalloped perimeter clockwise to 12 o'clock.
- * Zero morphing, zero spinning, zero idle motion.
+ * The next-prayer hero: the prayer name, the remaining time as the loudest thing on the screen,
+ * and one small unit label under each half of the number. Flat on the page background: no shape,
+ * no perimeter, no marker dot.
+ *
+ * The block is centred inside a container [heroSize] tall, which is what keeps the timetable
+ * where the mock puts it: the hero is the only elastic part of the column (see
+ * [HOME_CHROME_HEIGHT]), so a phone that is too short shrinks the whole block instead of hiding
+ * a prayer behind the actions bar.
  */
 @Composable
 private fun NextPrayerCountdown(
@@ -474,8 +396,7 @@ private fun NextPrayerCountdown(
 ) {
     val countdown = PrayerClock.countdownRoundedUp(next.secondsRemaining)
     val percentDone = (next.fractionElapsed * 100f).roundToInt().coerceIn(0, 100)
-    val fractionRemaining = (1f - next.fractionElapsed).coerceIn(0f, 1f)
-    // The percent line is gone from the cookie by the client's call, but the spoken description
+    // The percent line is gone from the hero by the client's call, but the spoken description
     // still carries it for a screen reader.
     val announcement = NidaDigits.of(
         String.format(
@@ -489,125 +410,166 @@ private fun NextPrayerCountdown(
     )
 
     val inLeadWindow = next.fractionElapsed >= leadStart
-    val containerColor = MaterialTheme.colorScheme.primaryContainer
-    val trackColor = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.14f)
-    val progressColor = MaterialTheme.colorScheme.primary
-    val countdownColor = if (inLeadWindow) {
+    val digitColor = if (inLeadWindow) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.onPrimaryContainer
+        MaterialTheme.colorScheme.onSurface
     }
-    val segmentPath = remember { AndroidPath() }
+    val nameColor = MaterialTheme.colorScheme.onSurface
+    val unitColor = MaterialTheme.colorScheme.onSurface.copy(alpha = HERO_UNIT_ALPHA)
 
-    BoxWithConstraints(
-        contentAlignment = Alignment.Center,
+    val density = LocalDensity.current
+    val scale = (heroSize / HERO_DESIGN_SIZE).coerceAtMost(1f)
+    // Sizes are stated in dp and converted with toSp(), so the hero keeps the mock's proportions
+    // whatever the phone's font scale is. A hero that followed the font scale would grow past the
+    // space the column has for it, and the client asked for a size that never moves.
+    val nameSp = with(density) { (HERO_NAME_SIZE * scale).toSp() }
+    val digitSp = with(density) { (HERO_DIGIT_SIZE * scale).toSp() }
+    val unitSp = with(density) { (HERO_UNIT_SIZE * scale).toSp() }
+
+    Box(
         modifier = modifier
-            .size(heroSize)
+            .fillMaxWidth()
+            .height(heroSize)
             .semantics(mergeDescendants = true) { contentDescription = announcement }
-            .testTag("next_prayer_hero")
+            .testTag("next_prayer_hero"),
+        contentAlignment = Alignment.Center
     ) {
-        val density = LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }
-        val heightPx = with(density) { maxHeight.toPx() }
-        val progressStrokeDp = if (inLeadWindow) 3.dp else 2.5.dp
-        val dotRadiusDp = if (inLeadWindow) 4.5.dp else 4.dp
-        val insetPx = with(density) { (dotRadiusDp + 1.5.dp).toPx() }
-
-        val contour = remember(widthPx, heightPx, insetPx) {
-            buildCookieContour(widthPx, heightPx, insetPx)
-        }
-        val composeFullPath = remember(contour) { contour.fullPath.asComposePath() }
-
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            // Static cookie fill
-            drawPath(path = composeFullPath, color = containerColor)
-
-            // Delicate full-perimeter track representing the total prayer interval
-            drawPath(
-                path = composeFullPath,
-                color = trackColor,
-                style = Stroke(
-                    width = 1.5.dp.toPx(),
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round
-                )
-            )
-
-            // Exact remaining-time line hugging every scalloped edge, ending at 12 o'clock
-            val tip = contour.extractRemaining(fractionRemaining, segmentPath)
-            if (fractionRemaining > 0.001f) {
-                drawPath(
-                    path = segmentPath.asComposePath(),
-                    color = progressColor,
-                    style = Stroke(
-                        width = progressStrokeDp.toPx(),
-                        cap = StrokeCap.Round,
-                        join = StrokeJoin.Round
-                    )
-                )
-            }
-
-            // Crisp static marker dot pinpointing the exact live countdown position on the edge
-            if (fractionRemaining in 0.001f..0.999f) {
-                val r = dotRadiusDp.toPx()
-                drawCircle(color = containerColor, radius = r + 1.5.dp.toPx(), center = tip)
-                drawCircle(color = progressColor, radius = r, center = tip)
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 24.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = next.nextPrayer.arabicName,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.semantics { heading() }
-            )
-            Spacer(Modifier.height(2.dp))
-            // Hours and minutes are two separate blocks with a hairline between them. One run of
-            // four digits reads as a single blob, and a lone ٩ in Cairo Bold is easy to mistake for
-            // ٥; a divider and a real gap keep the two parts apart. Laid out left to right because
-            // that is the direction the digits themselves run, even in an RTL screen.
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = NidaDigits.of(countdown.hours.toString()),
-                        style = countdownStyle(heroSize),
-                        color = countdownColor
-                    )
-                    Box(
-                        modifier = Modifier
-                            .padding(horizontal = heroSize * 0.055f)
-                            .width(1.5.dp)
-                            .height(heroSize * 0.15f)
-                            .background(countdownColor.copy(alpha = 0.4f))
-                    )
-                    Text(
-                        text = NidaDigits.of(String.format(Locale.ROOT, "%02d", countdown.minutes)),
-                        style = countdownStyle(heroSize),
-                        color = countdownColor
-                    )
-                }
-            }
-        }
+        CountdownBlock(
+            name = next.nextPrayer.arabicName,
+            hours = PrayerClock.formatCountdownHours(countdown),
+            minutes = PrayerClock.formatCountdownMinutes(countdown),
+            hoursUnit = stringResource(R.string.hour_short),
+            minutesUnit = stringResource(R.string.minute_short),
+            nameStyle = MaterialTheme.typography.headlineMedium.copy(
+                fontSize = nameSp,
+                lineHeight = nameSp
+            ),
+            digitStyle = MaterialTheme.typography.displayLarge.copy(
+                fontSize = digitSp,
+                lineHeight = digitSp
+            ),
+            unitStyle = MaterialTheme.typography.labelMedium.copy(
+                fontSize = unitSp,
+                lineHeight = unitSp
+            ),
+            nameColor = nameColor,
+            digitColor = digitColor,
+            unitColor = unitColor,
+            scale = scale
+        )
     }
 }
 
 /**
- * Countdown type size for a hero of this size. The digits take roughly a quarter of the hero's
- * height so they stay the loudest thing on the screen even after the hero shrinks to fit the day.
+ * Lays the hero's six runs out by baseline.
+ *
+ * The name, the hours block, the colon and the minutes block sit on one measured baseline chain,
+ * and each unit label is centred under its own digit block, never under the number as a whole.
+ * Baseline placement is what keeps the mock's gaps: a line box carries leading the mock never
+ * accounted for, and using it would push the name away from the digits.
+ *
+ * Order follows the layout direction, because the runs are in reading order: the hours block
+ * comes first, so it takes the right side in Arabic and the left side in English.
  */
 @Composable
-private fun countdownStyle(heroSize: Dp): TextStyle {
+private fun CountdownBlock(
+    name: String,
+    hours: String,
+    minutes: String,
+    hoursUnit: String,
+    minutesUnit: String,
+    nameStyle: TextStyle,
+    digitStyle: TextStyle,
+    unitStyle: TextStyle,
+    nameColor: Color,
+    digitColor: Color,
+    unitColor: Color,
+    scale: Float
+) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
-    val base = heroSize.value * 0.36f
-    val size = with(density) { (base * density.fontScale.coerceAtMost(1.22f)).dp.toSp() }
-    return MaterialTheme.typography.displayLarge.copy(fontSize = size, lineHeight = size)
+    val nameBaseline = with(density) { (HERO_NAME_BASELINE * scale).toPx() }
+    val nameToDigits = with(density) { (HERO_NAME_TO_DIGITS * scale).toPx() }
+    val digitsToUnit = with(density) { (HERO_DIGITS_TO_UNIT * scale).toPx() }
+    val blockHeight = with(density) { (HERO_BLOCK_HEIGHT * scale).toPx() }
+
+    Layout(
+        content = {
+            HeroRun(text = name, style = nameStyle, color = nameColor)
+            HeroRun(text = hours, style = digitStyle, color = digitColor)
+            HeroRun(text = COLON, style = digitStyle, color = digitColor)
+            HeroRun(text = minutes, style = digitStyle, color = digitColor)
+            HeroRun(text = hoursUnit, style = unitStyle, color = unitColor)
+            HeroRun(text = minutesUnit, style = unitStyle, color = unitColor)
+        }
+    ) { measurables, _ ->
+        val loose = Constraints(0, Constraints.Infinity, 0, Constraints.Infinity)
+        val places = measurables.map { it.measure(loose) }
+        val namePlace = places[0]
+        val hoursPlace = places[1]
+        val colonPlace = places[2]
+        val minutesPlace = places[3]
+        val hoursUnitPlace = places[4]
+        val minutesUnitPlace = places[5]
+
+        val numberWidth = hoursPlace.width + colonPlace.width + minutesPlace.width
+        val width = maxOf(numberWidth, namePlace.width)
+        val numberLeft = (width - numberWidth) / 2
+
+        val hoursX: Int
+        val colonX: Int
+        val minutesX: Int
+        if (rtl) {
+            hoursX = numberLeft + numberWidth - hoursPlace.width
+            colonX = hoursX - colonPlace.width
+            minutesX = colonX - minutesPlace.width
+        } else {
+            hoursX = numberLeft
+            colonX = hoursX + hoursPlace.width
+            minutesX = colonX + colonPlace.width
+        }
+
+        val digitsBaselineY = nameBaseline + nameToDigits
+        val unitBaselineY = digitsBaselineY + digitsToUnit
+
+        layout(width, blockHeight.roundToInt()) {
+            namePlace.place(
+                x = (width - namePlace.width) / 2,
+                y = (nameBaseline - namePlace.baseline()).roundToInt()
+            )
+            hoursPlace.place(hoursX, (digitsBaselineY - hoursPlace.baseline()).roundToInt())
+            colonPlace.place(colonX, (digitsBaselineY - colonPlace.baseline()).roundToInt())
+            minutesPlace.place(minutesX, (digitsBaselineY - minutesPlace.baseline()).roundToInt())
+            hoursUnitPlace.place(
+                x = hoursX + (hoursPlace.width - hoursUnitPlace.width) / 2,
+                y = (unitBaselineY - hoursUnitPlace.baseline()).roundToInt()
+            )
+            minutesUnitPlace.place(
+                x = minutesX + (minutesPlace.width - minutesUnitPlace.width) / 2,
+                y = (unitBaselineY - minutesUnitPlace.baseline()).roundToInt()
+            )
+        }
+    }
+}
+
+/** One text run of the hero: a single line, never wrapped, whatever the number is. */
+@Composable
+private fun HeroRun(text: String, style: TextStyle, color: Color) {
+    Text(
+        text = text,
+        style = style,
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip
+    )
+}
+
+/** The run's measured baseline, or its bottom edge when the run reports none. */
+private fun Placeable.baseline(): Int {
+    val line = this[FirstBaseline]
+    return if (line == AlignmentLine.Unspecified) height else line
 }
 
 @Composable
