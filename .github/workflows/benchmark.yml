@@ -113,8 +113,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             chmod +x gradlew
-            ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest --no-daemon --stacktrace \
-              -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY
+            ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest --no-daemon --stacktrace -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY
 
       - name: Summarise the results
         run: |
