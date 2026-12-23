@@ -123,14 +123,12 @@ jobs:
         if: always()
         run: |
           echo "=== androidTest result xml ==="
-          for f in $(find macrobenchmark/build/outputs -name '*.xml' 2>/dev/null); do
+          find macrobenchmark/build/outputs -name '*.xml' -print0 2>/dev/null | while IFS= read -r -d '' f; do
             echo "--- $f"
-            sed -n '1,150p' "$f"
+            sed -n '1,200p' "$f" || true
           done
           echo "=== files under macrobenchmark/build/outputs ==="
-          find macrobenchmark/build/outputs -type f 2>/dev/null | head -40
-          echo "=== benchmark json ==="
-          find macrobenchmark/build/outputs -name '*.json' 2>/dev/null | head -10
+          find macrobenchmark/build/outputs -type f 2>/dev/null | head -40 || true
 
       - name: Summarise the results
         run: |
