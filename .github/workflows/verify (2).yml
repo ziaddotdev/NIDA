@@ -1,0 +1,49 @@
+name: Verify prayer tests
+
+# One-off check: compiles the release source set and runs the pure-JVM prayer tests, then writes
+# the counts to the run summary. It commits nothing.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-37.1" > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-37" > /dev/null 2>&1 || true
+          "$SDKM" --install "build-tools;37.0.0" > /dev/null 2>&1 || true
+
+      - name: Compile the release source set and run the prayer tests
+        run: |
+          set -uo pipefail
+          chmod +x gradlew
+          ./gradlew :app:compileReleaseKotlin :app:testReleaseUnitTest --tests 'com.ziadev.nida.prayer.*' --no-daemon 2>&1 | tail -40
+          STATUS=${PIPESTATUS[0]}
+          echo "gradle exit status: $STATUS" >> "$GITHUB_STEP_SUMMARY"
+          echo "=== test result files ===" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          for f in app/build/test-results/testReleaseUnitTest/*.xml; do
+            echo "--- $f" >> "$GITHUB_STEP_SUMMARY"
+            grep -o 'tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f" >> "$GITHUB_STEP_SUMMARY" || true
+            grep -o '<testcase name="[^"]*"' "$f" >> "$GITHUB_STEP_SUMMARY" || true
+          done
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "$STATUS"
