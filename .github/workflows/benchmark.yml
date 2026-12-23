@@ -34,10 +34,12 @@ jobs:
         with:
           fetch-depth: 0
 
+      # 21, not 17: adhan2 ships Java 21 class files and Robolectric needs 21 for SDK 36, so the
+      # unit tests cannot even load their classes on 17. The app itself builds on either.
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Android SDK
         run: |
