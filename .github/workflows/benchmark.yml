@@ -76,7 +76,7 @@ jobs:
           STATUS=$?
           echo "gradle exit: $STATUS"
           echo "=== unit test results ==="
-          python3 - <<'PY'
+          python3 - <<'PY' | tee unit-tests.txt
           import glob
           import xml.etree.ElementTree as ET
 
@@ -93,6 +93,9 @@ jobs:
           PY
           {
             echo "### Unit tests: gradle exit $STATUS"
+            echo '```'
+            sed -n '1,60p' unit-tests.txt
+            echo '```'
             if [ -f app/build/recompute-cost.txt ]; then
               echo '```'
               cat app/build/recompute-cost.txt
