@@ -1,0 +1,44 @@
+# Baseline profile rules for NIDA.
+#
+# This is the startup path a person walks on a cold launch: the application, the single activity,
+# the view model that builds the day, the four tab screens, and the prayer engine behind them.
+# :baselineprofile regenerates a fuller set on a device with
+#   ./gradlew :app:generateReleaseBaselineProfile
+# and the output is pasted over this file, because CI has no device to run the generator.
+#
+# AGP compiles these rules into assets/dexopt/baseline.prof inside the APK, which is what
+# :app:generateBaselineProfileCI (see .github/workflows/baseline-profile.yml) checks for.
+HSPLcom/ziadev/nida/NidaApp;-><init>()V
+HSPLcom/ziadev/nida/NidaApp;
+HSPLcom/ziadev/nida/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/ziadev/nida/MainActivity;->onResume()V
+HSPLcom/ziadev/nida/MainActivity;
+HSPLcom/ziadev/nida/di/AppContainer;
+HSPLcom/ziadev/nida/ui/NidaViewModel;
+Lcom/ziadev/nida/ui/NidaViewModel;
+Lcom/ziadev/nida/ui/NidaUiState;
+Lcom/ziadev/nida/ui/AppTab;
+Lcom/ziadev/nida/ui/home/HomeScreenKt;
+Lcom/ziadev/nida/ui/home/NextPrayerSpiralKt;
+Lcom/ziadev/nida/ui/home/StateGlyphKt;
+Lcom/ziadev/nida/ui/times/MonthScreenKt;
+Lcom/ziadev/nida/ui/adhan/AdhanScreenKt;
+Lcom/ziadev/nida/ui/settings/SettingsScreenKt;
+Lcom/ziadev/nida/ui/settings/CityPickerDialogKt;
+Lcom/ziadev/nida/ui/components/ComponentsKt;
+Lcom/ziadev/nida/ui/theme/ThemeKt;
+Lcom/ziadev/nida/ui/theme/TypeKt;
+Lcom/ziadev/nida/ui/theme/ColorKt;
+Lcom/ziadev/nida/ui/theme/ShapeKt;
+Lcom/ziadev/nida/ui/theme/MotionKt;
+Lcom/ziadev/nida/prayer/PrayerEngine;
+HSPLcom/ziadev/nida/prayer/PrayerEngine;
+Lcom/ziadev/nida/prayer/PrayerClock;
+Lcom/ziadev/nida/prayer/PrayerDay;
+Lcom/ziadev/nida/prayer/NextPrayerStatus;
+Lcom/ziadev/nida/prayer/Prayer;
+Lcom/ziadev/nida/data/CityTable;
+Lcom/ziadev/nida/data/NidaSettings;
+Lcom/ziadev/nida/data/SettingsStore;
+HSPLcom/ziadev/nida/data/SettingsStore;
+Lcom/ziadev/nida/data/NidaDatabase;
