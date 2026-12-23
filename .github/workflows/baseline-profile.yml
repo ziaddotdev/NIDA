@@ -1,13 +1,14 @@
 name: Baseline profile
 
-# Verification only: it builds the app and the two benchmark modules, and it checks the APK for
-# assets/dexopt/baseline.prof once a generated profile is in the tree. It publishes nothing.
+# Two things happen here.
 #
-# Generating the profile needs a device or emulator and is not done here:
-#   ./gradlew :app:generateReleaseBaselineProfile
-# That writes app/src/release/generated/baselineProfiles/baseline-prof.txt, which is copied to
-# app/src/main/baseline-prof.txt and committed. From then on this workflow fails if the compiled
-# profile stops reaching the APK.
+# Verify (every push that touches the app): builds the app and the two benchmark modules and checks
+# that the committed profile reaches the APK as assets/dexopt/baseline.prof. It publishes nothing.
+#
+# Generate (manual dispatch, "generate" on): runs the profile generator on an emulator, copies the
+# result to app/src/main/baseline-prof.txt and commits it to main. The GitHub runner has KVM, which
+# is why the emulator runs here instead of on a phone. The file is never edited by hand: it is
+# exactly what the generator measured, and a hand-written rule can be rejected by ART.
 
 on:
   push:
@@ -20,6 +21,12 @@ on:
       - 'settings.gradle.kts'
       - '.github/workflows/baseline-profile.yml'
   workflow_dispatch:
+    inputs:
+      generate:
+        description: 'Generate the profile on an emulator and commit it to app/src/main/baseline-prof.txt'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -27,6 +34,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
@@ -80,4 +88,101 @@ jobs:
             exit 1
           fi
           echo "No profile rules are committed yet, so the APK has no baseline.prof."
-          echo "Run ./gradlew :app:generateReleaseBaselineProfile on a device and commit the result."
+          echo "Run this workflow with generate on, or ./gradlew :app:generateReleaseBaselineProfile on a device."
+
+  generate:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.generate }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-37.1" || echo "platforms;android-37.1 not offered by this SDK repository"
+          "$SDKM" --install "platforms;android-37" || echo "platforms;android-37 not offered either"
+          "$SDKM" --install "build-tools;37.0.0" || true
+
+      # The generator installs a non-minified release build, which the release signing config signs
+      # with the real keystore. That keystore is a repository secret only the release workflow
+      # holds, so this run signs with a throwaway key made here. The profile does not depend on the
+      # signing key, and the APK built here is never published.
+      - name: Throwaway signing key for the generated build
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ci-profile.jks" \
+            -storepass ciprofile -keypass ciprofile -alias upload \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CI Baseline Profile" > /dev/null
+          {
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-profile.jks"
+            echo "STORE_PASSWORD=ciprofile"
+            echo "KEY_PASSWORD=ciprofile"
+          } >> "$GITHUB_ENV"
+
+      - name: Check KVM
+        run: |
+          ls -l /dev/kvm
+          sudo chmod 666 /dev/kvm || true
+
+      - name: Generate the profile on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            chmod +x gradlew
+            ./gradlew :app:generateReleaseBaselineProfile --no-daemon --stacktrace -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY
+
+      - name: Copy the generated profile into the app
+        run: |
+          set -euo pipefail
+          SRC=app/src/release/generated/baselineProfiles/baseline-prof.txt
+          if [ ! -s "$SRC" ]; then
+            SRC=$(find app/build -name 'baseline-prof.txt' -size +0 | head -1)
+          fi
+          echo "generated profile: $SRC"
+          if [ -z "${SRC:-}" ] || [ ! -s "$SRC" ]; then
+            echo "The generator did not leave a baseline-prof.txt behind."
+            find app -name '*baseline*' | head -30
+            exit 1
+          fi
+          mkdir -p app/src/main
+          cp "$SRC" app/src/main/baseline-prof.txt
+          LINES=$(wc -l < app/src/main/baseline-prof.txt)
+          echo "lines: $LINES"
+          echo "bytes: $(stat -c %s app/src/main/baseline-prof.txt)"
+          echo "HSP rules: $(grep -c '^HSP' app/src/main/baseline-prof.txt || true)"
+          echo "app class rules: $(grep -c 'Lcom/ziadev/nida/' app/src/main/baseline-prof.txt || true)"
+          head -10 app/src/main/baseline-prof.txt
+          if [ "$LINES" -lt 50 ]; then
+            echo "The profile has $LINES lines, which is too few to be a real walk of the app."
+            exit 1
+          fi
+
+      - name: Commit the profile to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/baseline-prof.txt
+          if git diff --cached --quiet; then
+            echo "The generated profile matches the committed one; nothing to commit."
+            exit 0
+          fi
+          git commit -m "Baseline profile: generated on an API 34 emulator by run ${{ github.run_id }}"
+          git push
