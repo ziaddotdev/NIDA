@@ -93,6 +93,11 @@ jobs:
           PY
           {
             echo "### Unit tests: gradle exit $STATUS"
+            if [ -f app/build/recompute-cost.txt ]; then
+              echo '```'
+              cat app/build/recompute-cost.txt
+              echo '```'
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "$STATUS" -ne 0 ]; then
             echo "::warning::The unit test task failed. The benchmark still runs; the failures are printed above."
@@ -103,6 +108,12 @@ jobs:
           ls -l /dev/kvm
           sudo chmod 666 /dev/kvm || true
 
+      # Startup timing only. FrameTimingMetric cannot run on a GPU-less CI emulator: it fails with
+      # "IllegalStateException: Observed no expect/actual slices in trace", because the frame slices
+      # it reads come from the device's real renderer. Frame timing needs a physical device, so it
+      # is not measured here; benchmark/results carries the startup numbers, and
+      # PrayerRecomputeCostTest carries what the minute tick itself costs.
+      #
       # aosp_atd is the trimmed image Google recommends for benchmarks on CI: no Play services and
       # no system animations, so the numbers are steadier and the runs are shorter.
       - name: Run the benchmarks on an emulator
@@ -115,7 +126,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             chmod +x gradlew
-            ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest --no-daemon --stacktrace -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY
+            ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest --no-daemon --stacktrace -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY -Pandroid.testInstrumentationRunnerArguments.class=com.ziadev.nida.macrobenchmark.StartupBenchmark
 
       # A failing benchmark has to say why in this log: the HTML report the runner writes is thrown
       # away with the runner, so its XML is printed here.
