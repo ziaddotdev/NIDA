@@ -85,4 +85,21 @@ class NextPrayerCountdownTest {
         )
         assertEquals("٠٥:١٣", PrayerClock.format(dec23.displayInstant(Prayer.FAJR), cairo))
     }
+
+    @Test
+    fun `the hero prints the same 9_29 as two blocks with a unit under each`() {
+        val countdown = PrayerClock.countdownRoundedUp(9L * 3600L + 29L * 60L)
+
+        // The hero splits the number: hours over its own label, minutes over theirs.
+        assertEquals("٩", PrayerClock.formatCountdownHours(countdown))
+        assertEquals("٢٩", PrayerClock.formatCountdownMinutes(countdown))
+    }
+
+    @Test
+    fun `minutes keep a leading zero so the block never looks half empty`() {
+        val countdown = PrayerClock.countdownRoundedUp(5L * 60L)
+
+        assertEquals("٠", PrayerClock.formatCountdownHours(countdown))
+        assertEquals("٠٥", PrayerClock.formatCountdownMinutes(countdown))
+    }
 }
