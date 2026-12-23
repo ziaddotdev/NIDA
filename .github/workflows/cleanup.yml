@@ -1,0 +1,70 @@
+name: Repo cleanup
+
+# One-off maintenance run for this repository:
+#   1. removes the "thmanyah typeface" folder (its license forbids redistribution and the
+#      repository is public; the app never referenced those files),
+#   2. moves the packages and rewrites them from com.example to com.ziadev.nida,
+#   3. switches debug builds to the default Android debug keystore,
+#   4. deletes this workflow file in the same commit, so it never runs twice.
+# Run it once from the Actions tab. The commit it creates is the whole change.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply the cleanup
+        run: |
+          set -euo pipefail
+          git config user.name "Ziad Development"
+          git config user.email "ziadyahyazakaria@gmail.com"
+
+          # 1. remove the restricted font folder
+          git rm -r -q "thmanyah typeface"
+
+          # 2. move the package directories
+          for s in main test androidTest; do
+            mkdir -p "app/src/$s/java/com/ziadev"
+            git mv "app/src/$s/java/com/example" "app/src/$s/java/com/ziadev/nida"
+          done
+
+          # 3. rewrite package declarations and imports
+          grep -rl 'com\.example' --include='*.kt' --include='*.kts' --include='*.java' --include='*.xml' --include='*.pro' app/ \
+            | xargs -r sed -i 's/com\.example/com.ziadev.nida/g'
+
+          # 4. debug builds use the default Android debug keystore
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('app/build.gradle.kts')
+          s = p.read_text()
+          s2 = re.sub(r'    create\("debugConfig"\) \{\n(?:      .*\n)*?    \}\n', '', s)
+          assert s2 != s, 'debugConfig block not found'
+          old = ('      // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in\n'
+                 '      // AI Studio.\n'
+                 '      signingConfig = signingConfigs.getByName("debugConfig")\n')
+          new = ('      // Debug builds use the default Android debug keystore (~/.android/debug.keystore), which the\n'
+                 '      // build generates on each machine, so no keystore file has to live in the repository.\n')
+          assert old in s2, 'debug signingConfig assignment not found'
+          s2 = s2.replace(old, new)
+          p.write_text(s2)
+          print('build.gradle.kts patched')
+          PY
+
+          # 5. this workflow has done its job
+          git rm -q .github/workflows/cleanup.yml
+
+          # 6. checks before committing
+          if git ls-files | grep -qiE '^thmanyah typeface/'; then echo "font folder still present"; exit 1; fi
+          if grep -rq 'com\.example' app/; then echo "com.example still referenced"; exit 1; fi
+          echo "files in tree: $(git ls-files | wc -l)"
+
+          git add -A
+          git commit -m "NIDA: repo files, package rename to com.ziadev.nida, remove restricted font"
+          git push origin HEAD:main
