@@ -1,6 +1,7 @@
 package com.ziadev.nida.data
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -24,6 +25,7 @@ import java.time.ZoneId
 
 private val Context.nidaDataStore: DataStore<Preferences> by preferencesDataStore(name = "nida_settings")
 
+@Immutable
 data class NidaSettings(
     val onboardingCompleted: Boolean = false,
     val location: PrayerLocation = CityTable.DEFAULT_CITY,
