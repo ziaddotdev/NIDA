@@ -1,0 +1,142 @@
+name: Benchmark
+
+# Measures the app on an emulator: cold start (StartupTimingMetric) and frame timing while
+# scrolling the day list and moving between the four tabs (FrameTimingMetric).
+#
+# It runs here rather than on a phone because the runner has KVM. Emulator numbers are slower and
+# noisier than a phone's, so only compare runs of this same workflow with each other.
+#
+# Nothing is published. The numbers are written to benchmark/results/<label>.txt and committed to
+# main, so a run's results stay next to the code they measured.
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'Name for this run, e.g. before-memoization. Becomes benchmark/results/<label>.txt'
+        required: true
+        type: string
+      commit_results:
+        description: 'Commit the results file to main'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          SDKM=$(ls -d "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -1)
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          "$SDKM" --install "platforms;android-37.1" || echo "platforms;android-37.1 not offered by this SDK repository"
+          "$SDKM" --install "platforms;android-37" || echo "platforms;android-37 not offered either"
+          "$SDKM" --install "build-tools;37.0.0" || true
+
+      # A benchmark runs a non-debuggable build, which means the release build type, which means
+      # the release signing config needs a keystore. The real one is a repository secret that only
+      # the release workflow holds, so this run signs with a throwaway key made here. The key never
+      # leaves the runner and the APK is never published.
+      - name: Throwaway signing key for the measured build
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ci-benchmark.jks" \
+            -storepass cibenchmark -keypass cibenchmark -alias upload \
+            -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=CI Benchmark" > /dev/null
+          {
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/ci-benchmark.jks"
+            echo "STORE_PASSWORD=cibenchmark"
+            echo "KEY_PASSWORD=cibenchmark"
+          } >> "$GITHUB_ENV"
+
+      # Reported, not enforced: this workflow measures the app, and a test that already fails on
+      # main should not hide the numbers. The failures are printed here and summarised in the job
+      # summary, so they are visible instead of silently swallowed.
+      - name: Unit tests
+        run: |
+          chmod +x gradlew
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          STATUS=$?
+          echo "gradle exit: $STATUS"
+          echo "=== unit test results ==="
+          python3 - <<'PY'
+          import glob
+          import xml.etree.ElementTree as ET
+
+          total = failed = 0
+          for path in sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml')):
+              root = ET.parse(path).getroot()
+              total += int(root.get('tests') or 0)
+              for case in root.iter('testcase'):
+                  for bad in list(case.iter('failure')) + list(case.iter('error')):
+                      failed += 1
+                      print(f"FAILED {case.get('classname')}.{case.get('name')}")
+                      print((bad.text or '')[:800])
+          print(f"tests={total} failed={failed}")
+          PY
+          {
+            echo "### Unit tests: gradle exit $STATUS"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::warning::The unit test task failed. The benchmark still runs; the failures are printed above."
+          fi
+
+      - name: Check KVM
+        run: |
+          ls -l /dev/kvm
+          sudo chmod 666 /dev/kvm || true
+
+      - name: Run the benchmarks on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            chmod +x gradlew
+            ./gradlew :macrobenchmark:connectedBenchmarkAndroidTest --no-daemon --stacktrace \
+              -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR,LOW-BATTERY
+
+      - name: Summarise the results
+        run: |
+          echo "=== benchmark json files ==="
+          find macrobenchmark/build/outputs -name '*.json' | head -20
+          python3 benchmark/summarize.py "${{ inputs.label }}" | tee summary.txt
+          {
+            echo "### NIDA benchmark: ${{ inputs.label }}"
+            echo '```'
+            cat summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit the results
+        if: ${{ inputs.commit_results }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add benchmark/results
+          if git diff --cached --quiet; then
+            echo "The results file did not change; nothing to commit."
+            exit 0
+          fi
+          git commit -m "Benchmark: ${{ inputs.label }} on $(git rev-parse --short HEAD)"
+          git push
