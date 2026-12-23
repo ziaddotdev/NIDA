@@ -1,0 +1,7 @@
+NIDA benchmark: after-memoization-java21
+
+source: macrobenchmark/build/outputs/connected_android_test_additional_output/benchmark/connected/emulator-5554 - 14/com.ziadev.nida.macrobenchmark-benchmarkData.json
+device: Android SDK built for x86_64 (device, API 34)
+  StartupBenchmark.coldStartup (iterations=5)
+    timeToInitialDisplayMs: minimum=348.3, maximum=399.5, median=372.9, coefficientOfVariation=0.1
+      per iteration: 372.9, 387.8, 348.3, 399.5, 361.1
