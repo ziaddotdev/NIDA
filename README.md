@@ -4,6 +4,12 @@
 
 NIDA is an Android prayer-times and adhan app. Times are computed on the device, offline. The adhan audio is downloaded once to your device from a source you pick.
 
+## لقطات
+
+| اليوم | الشهر | الأذان | الإعدادات |
+| --- | --- | --- | --- |
+| ![شاشة اليوم](docs/screenshots/today.jpg) | ![مواقيت الشهر](docs/screenshots/month.jpg) | ![صوت الأذان](docs/screenshots/adhan.jpg) | ![الإعدادات](docs/screenshots/settings.jpg) |
+
 ---
 
 ## بالعربي
