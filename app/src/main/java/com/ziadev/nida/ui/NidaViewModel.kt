@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -54,6 +55,7 @@ import java.time.ZoneId
 
 enum class AppTab { HOME, TIMES, ADHAN, SETTINGS }
 
+@Immutable
 data class PermissionSnapshot(
     val exactAlarmGranted: Boolean = true,
     val notificationsGranted: Boolean = true,
@@ -61,6 +63,7 @@ data class PermissionSnapshot(
     val fullScreenIntentAllowed: Boolean = false
 )
 
+@Immutable
 data class NidaUiState(
     val isLoading: Boolean = true,
     val settings: NidaSettings = NidaSettings(),
@@ -102,6 +105,12 @@ class NidaViewModel(
     private val _downloadFeedback = MutableStateFlow<String?>(null)
     private val _isOnline = MutableStateFlow(checkOnline(app))
     private val _errorMessage = MutableStateFlow<String?>(null)
+
+    /**
+     * Memoises the calculated days so the per-minute state rebuild only moves the countdown
+     * instead of recalculating the month and the three days around today (see [PrayerDayCache]).
+     */
+    private val prayerCache = PrayerDayCache()
 
     /**
      * Emits immediately on collection (so returning from background recalculates right away),
@@ -157,13 +166,15 @@ class NidaViewModel(
         val zone = loc.zoneId()
         val config = settings.calculationConfig()
 
+        // Only the next-prayer status depends on the tick: the days themselves are cached, so a
+        // new minute reuses them instead of recalculating three days and the whole month.
         val todayDate = now.atZone(zone).toLocalDate()
-        val yesterday = PrayerEngine.calculateDay(loc, todayDate.minusDays(1), config)
-        val today = PrayerEngine.calculateDay(loc, todayDate, config)
-        val tomorrow = PrayerEngine.calculateDay(loc, todayDate.plusDays(1), config)
+        val yesterday = prayerCache.day(loc, config, todayDate.minusDays(1))
+        val today = prayerCache.day(loc, config, todayDate)
+        val tomorrow = prayerCache.day(loc, config, todayDate.plusDays(1))
         val next = PrayerEngine.nextObligatoryPrayer(now, yesterday, today, tomorrow)
 
-        val monthDays = PrayerEngine.calculateRange(loc, month.atDay(1), month.lengthOfMonth(), config)
+        val monthDays = prayerCache.range(loc, config, month.atDay(1), month.lengthOfMonth())
 
         val deviceTz = ZoneId.systemDefault().id
         val cityTz = settings.location.timeZoneId
