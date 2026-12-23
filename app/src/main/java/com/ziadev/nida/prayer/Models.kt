@@ -1,12 +1,15 @@
 package com.ziadev.nida.prayer
 
+import androidx.compose.runtime.Immutable
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 /**
- * Pure Kotlin/JVM prayer domain models. Zero android.* imports.
+ * Pure Kotlin/JVM prayer domain models. Zero android.* imports: the @Immutable markers are
+ * Compose's stability annotations, which tell the compiler these values never change after
+ * construction, so composables that take them can skip.
  */
 enum class Prayer(val arabicName: String, val isObligatory: Boolean) {
     FAJR("الفجر", true),
@@ -33,6 +36,7 @@ enum class HighLatitudeOption(val arabicName: String) {
     TWILIGHT_ANGLE("زاوية الشفق")
 }
 
+@Immutable
 data class PrayerLocation(
     val id: String,
     val nameAr: String,
@@ -46,6 +50,7 @@ data class PrayerLocation(
     fun zoneId(): ZoneId = runCatching { ZoneId.of(timeZoneId) }.getOrDefault(ZoneId.systemDefault())
 }
 
+@Immutable
 data class PrayerAdjustmentsConfig(
     val fajr: Int = 0,
     val sunrise: Int = 0,
@@ -79,6 +84,7 @@ data class PrayerAdjustmentsConfig(
         get() = fajr == 0 && sunrise == 0 && dhuhr == 0 && asr == 0 && maghrib == 0 && isha == 0
 }
 
+@Immutable
 data class CalculationConfig(
     val method: NidaMethod = NidaMethod.EGYPTIAN,
     val madhab: MadhabOption = MadhabOption.SHAFI,
@@ -94,6 +100,7 @@ data class CalculationConfig(
  * [exact] holds unrounded instants for alarm scheduling (§4.5).
  * [display] holds nearest-minute rounded instants for UI display (§4.5).
  */
+@Immutable
 data class PrayerDay(
     val date: LocalDate,
     val zoneId: ZoneId,
@@ -142,6 +149,7 @@ enum class DayGlyphState {
     AFTER_LAST_PRAYER
 }
 
+@Immutable
 data class NextPrayerStatus(
     val nextPrayer: Prayer,
     val nextInstant: Instant,
