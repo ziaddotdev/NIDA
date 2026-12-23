@@ -83,6 +83,16 @@ object PrayerClock {
         NidaDigits.of(String.format(Locale.ROOT, "%d:%02d", countdown.hours, countdown.minutes))
 
     /**
+     * The hours half of a countdown on its own, for the hero's hours block. The hero prints the
+     * two halves as separate runs so each one can carry its own unit label underneath.
+     */
+    fun formatCountdownHours(countdown: Countdown): String = NidaDigits.of(countdown.hours)
+
+    /** The minutes half, always two digits, so ٥ minutes never prints as a lone ٥. */
+    fun formatCountdownMinutes(countdown: Countdown): String =
+        NidaDigits.of(String.format(Locale.ROOT, "%02d", countdown.minutes))
+
+    /**
      * Rebuild an Instant from a wall clock, using the zone's real rules, so DST is the
      * platform's problem and not ours.
      */
