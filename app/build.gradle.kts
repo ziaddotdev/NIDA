@@ -48,6 +48,17 @@ android {
       // Debug builds use the default Android debug keystore (~/.android/debug.keystore), which the
       // build generates on each machine, so no keystore file has to live in the repository.
     }
+    // Macrobenchmark only measures a build it is allowed to profile, so the benchmark module
+    // builds the app as this variant: release-like and non-debuggable, plus the profileable flag
+    // from app/src/benchmark/AndroidManifest.xml. Without this variant the app has no profileable
+    // flag and every macrobenchmark test fails.
+    create("benchmark") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("release")
+      matchingFallbacks += listOf("release")
+      isDebuggable = false
+      isMinifyEnabled = false
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
