@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -139,6 +140,7 @@ private val DATE_FORMATTER: DateTimeFormatter =
     DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.forLanguageTag("ar-EG-u-nu-latn"))
 
 /** One row of the day's timetable. [muted] is for الشروق: a time, not a prayer. */
+@Immutable
 private data class PrayerTimeRow(
     val name: String,
     val time: String,
@@ -179,7 +181,11 @@ fun HomeScreen(
         }
     }
 
-    val cityName = state.settings.effectiveLocation().nameAr
+    // effectiveLocation() copies the location and asks for the system zone when the device zone is
+    // in use, so it is remembered rather than called on every recomposition.
+    val cityName = remember(state.settings.location, state.settings.useDeviceTimeZone) {
+        state.settings.effectiveLocation()
+    }.nameAr
     val dateLabel = remember(today?.date) {
         today?.date?.let { NidaDigits.of(DATE_FORMATTER.format(it)) }.orEmpty()
     }
@@ -243,14 +249,19 @@ fun HomeScreen(
                             )
                         } else {
                             val startIsToday = next.previousInstant.atZone(today.zoneId).toLocalDate() == today.date
-                            val rows = Prayer.entries.map { prayer ->
-                                val isCurrent = startIsToday && prayer == next.previousPrayer && prayer.isObligatory
-                                PrayerTimeRow(
-                                    name = prayer.arabicName,
-                                    time = PrayerClock.format(today.displayInstant(prayer), today.zoneId),
-                                    isCurrent = isCurrent,
-                                    muted = !prayer.isObligatory
-                                )
+                            // Six time formats are not free, and this block used to rebuild them on
+                            // every emission, which is once a minute. They only change when the day
+                            // or the current prayer does.
+                            val rows = remember(today, startIsToday, next.previousPrayer) {
+                                Prayer.entries.map { prayer ->
+                                    val isCurrent = startIsToday && prayer == next.previousPrayer && prayer.isObligatory
+                                    PrayerTimeRow(
+                                        name = prayer.arabicName,
+                                        time = PrayerClock.format(today.displayInstant(prayer), today.zoneId),
+                                        isCurrent = isCurrent,
+                                        muted = !prayer.isObligatory
+                                    )
+                                }
                             }
                             val leadMinutes = if (state.settings.preAdhanLeadMinutes > 0) {
                                 state.settings.preAdhanLeadMinutes
